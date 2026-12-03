@@ -15,7 +15,7 @@ const cam = new THREE.PerspectiveCamera(30, 1400 / 800, 0.1, 100);
 const view = params.get('view') || 'front';
 scene.add(new THREE.HemisphereLight(0xfff0e0, 0x403020, 1.2));
 const dl = new THREE.DirectionalLight(0xffffff, 2.2);
-dl.position.set(3, 6, 5); dl.castShadow = true; scene.add(dl);
+dl.position.set(3, 6, 5); dl.castShadow = true; dl.shadow.bias = -0.0004; dl.shadow.normalBias = 0.02; dl.shadow.mapSize.set(2048, 2048); scene.add(dl);
 const floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshStandardMaterial({ color: '#7a6a5a' }));
 floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
 const rng = makeRng(+(params.get('seed') || 3));

@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Builder } from '../gfx/builder.js';
 import { charMaterial } from '../gfx/materials.js';
+import { SoftMesh, blend } from './softbody.js';
 
 export const PAL = {
   skin: ['#f3cba9', '#eab894', '#d9a47c', '#c48a62', '#a56d4a', '#7d4f33', '#f6d6c0', '#e0ac85'],
@@ -111,13 +112,13 @@ const HEAD_SHAPES = { egg: [1, 1.12], round: [1.05, 1.0], tall: [0.94, 1.24], wi
 
 function torsoProfile(body) {
   const b = body === 'chubby' ? 1 : body === 'slim' ? 0 : 0.45;
-  const w = body === 'slim' ? 0.165 : body === 'chubby' ? 0.19 : 0.178;
+  const w = body === 'slim' ? 0.168 : body === 'chubby' ? 0.19 : 0.18;
   return {
     w, b,
     pts: [
-      [0.0, -0.07], [w * 0.92, -0.065], [w + 0.012 + 0.02 * b, 0.03], [w + 0.03 + 0.07 * b, 0.15],
-      [w + 0.025 + 0.06 * b, 0.27], [w + 0.012 + 0.015 * b, 0.37], [w - 0.005, 0.44], [w - 0.03, 0.5],
-      [w * 0.55, 0.545], [0.075, 0.565], [0.0, 0.572],
+      [0.0, -0.07], [w * 0.93, -0.066], [w + 0.006 + 0.022 * b, 0.03], [w + 0.014 + 0.05 * b, 0.15],
+      [w + 0.018 + 0.04 * b, 0.27], [w + 0.02 + 0.014 * b, 0.37], [w + 0.016 + 0.006 * b, 0.44], [w - 0.004, 0.495],
+      [w * 0.8, 0.532], [w * 0.55, 0.556], [0.088, 0.57], [0.0, 0.576],
     ],
   };
 }
@@ -149,20 +150,25 @@ function buildParts(a) {
   const rAt = (y) => radiusAt(pts, y);
   const fz = (y, extra = 0) => rAt(y) * ZS + extra; // front surface z at height y
   const skin = a.skin, hair = a.hair;
-  const sleeveCol = a.jacket || (a.shirtStyle === 'vest' ? a.shirt2 : a.shirt);
+  const sleeveCol = a.jacket || a.shirt;
   const longSleeve = a.sleeves === 'long' || !!a.jacket;
-  const shX = tp.w + 0.018 + 0.03 * tp.b;
-  const armOut = 0.13 + 0.28 * tp.b + (a.coat ? 0.06 : 0);
+  const shX = tp.w + 0.036 + 0.016 * tp.b;
+  const hipX = 0.094 + 0.014 * tp.b;
+  const NR = 0.07; // neck radius
+  const soft = new SoftMesh();
 
   // ---------------- TORSO (spine bone, origin at hip joint height) -------------
   const T = P('spine');
   const torsoCol = a.shirtStyle === 'stripes' ? a.shirt : a.shirt;
   T.lathe(pts, torsoCol, 0, 0, 0, { seg: 22, sz: ZS });
-  // neck
-  T.cyl(0.06, 0.068, 0.16, skin, 0, 0.57, 0, { seg: 12 });
-  // shoulders (rounded caps that the upper-arm capsules pivot inside)
-  const shoulderR = 0.074 + (a.jacket ? 0.006 : 0);
-  for (const s of [-1, 1]) T.sph(shoulderR, sleeveCol, s * shX, 0.445, 0, { ws: 14, hs: 10, sy: 0.92 });
+  // neck: one skinned tube that bends smoothly between torso and head
+  {
+    const HY = 0.88, rings = [];
+    for (const [y, r] of [[0.47, 0.05], [0.52, NR + 0.012], [0.555, NR + 0.004], [0.6, NR], [0.66, NR - 0.004], [0.72, 0.05]]) {
+      rings.push({ c: [0, HY + y, -0.006], r, rz: r * 0.94, col: skin, w: blend('spine', 'neck', y, 0.53, 0.6) });
+    }
+    soft.tube(rings, { seg: 16 });
+  }
   // collar band
   const style = a.shirtStyle;
   if (style === 'stripes') {
@@ -171,10 +177,10 @@ function buildParts(a) {
       const r = rAt(y) + 0.003;
       T.cyl(r, r, 0.028, a.shirt2, 0, y, 0, { seg: 22, open: true, sz: ZS });
     }
-    T.tor(0.075, 0.016, a.shirt2, 0, 0.55, 0, { rx: Math.PI / 2, sz: 1 });
+    T.tor(NR + 0.01, 0.017, a.shirt2, 0, 0.556, 0, { rx: Math.PI / 2, sz: 1 });
   }
   if (style === 'tee' || style === 'dress') {
-    T.tor(0.074, 0.014, shade(a.shirt, 0.8), 0, 0.548, 0, { rx: Math.PI / 2 });
+    T.tor(NR + 0.008, 0.015, shade(a.shirt, 0.8), 0, 0.556, 0, { rx: Math.PI / 2 });
     if (style === 'tee' && (a.seed % 3 === 0)) {
       // chest print: a little circle logo
       T.cyl(0.05, 0.05, 0.006, a.shirt2, 0, 0.33, fz(0.33) + 0.002, { rx: Math.PI / 2, seg: 18 });
@@ -185,9 +191,9 @@ function buildParts(a) {
     // pointed collar flaps
     const cc = style === 'blazer' || style === 'vest' ? '#f2efe8' : a.shirt;
     for (const s of [-1, 1]) {
-      T.box(0.07, 0.012, 0.075, shade(cc, 0.95), s * 0.05, 0.535, 0.07, { rx: 0.7, ry: s * 0.6, rz: s * 0.25 });
+      T.box(0.075, 0.012, 0.08, shade(cc, 0.95), s * 0.055, 0.545, 0.078, { rx: 0.7, ry: s * 0.6, rz: s * 0.25 });
     }
-    T.tor(0.072, 0.015, shade(cc, 0.9), 0, 0.548, 0, { rx: Math.PI / 2 });
+    T.tor(NR + 0.008, 0.016, shade(cc, 0.9), 0, 0.558, 0, { rx: Math.PI / 2 });
     // button placket and buttons
     const nB = style === 'polo' ? 2 : 5;
     for (let i = 0; i < nB; i++) {
@@ -216,7 +222,7 @@ function buildParts(a) {
     }
     if (style === 'uniform') {
       // epaulettes
-      for (const s of [-1, 1]) T.box(0.09, 0.012, 0.06, shade(a.shirt, 0.7), s * (shX - 0.03), 0.535, 0, { rz: -s * 0.35 });
+      for (const s of [-1, 1]) T.box(0.1, 0.014, 0.07, shade(a.shirt, 0.7), s * (shX - 0.04), 0.522, 0, { rz: -s * 0.3 });
       T.box(0.06, 0.02, 0.008, '#e0e0e0', 0.09, 0.42, fz(0.42) + 0.002);
     }
   }
@@ -231,12 +237,12 @@ function buildParts(a) {
   }
   if (style === 'sweater') {
     T.cyl(rAt(0.02) + 0.01, rAt(0.0) + 0.012, 0.06, shade(a.shirt, 0.85), 0, 0.01, 0, { seg: 22, sz: ZS });
-    T.tor(0.074, 0.02, shade(a.shirt, 0.85), 0, 0.548, 0, { rx: Math.PI / 2 });
+    T.tor(NR + 0.01, 0.022, shade(a.shirt, 0.85), 0, 0.556, 0, { rx: Math.PI / 2 });
     // knit diamond motif
     T.box(0.06, 0.06, 0.008, a.shirt2, 0, 0.3, fz(0.3), { rz: Math.PI / 4 });
   }
   if (style === 'hoodie') {
-    T.tor(0.1, 0.045, shade(a.shirt, 0.9), 0, 0.53, -0.035, { rx: Math.PI / 2 + 0.35, sz: 1 });
+    T.tor(0.105, 0.045, shade(a.shirt, 0.9), 0, 0.54, -0.035, { rx: Math.PI / 2 + 0.35, sz: 1 });
     T.sph(0.12, shade(a.shirt, 0.88), 0, 0.5, -0.12, { sx: 1.1, sy: 0.7, sz: 0.6 });
     for (const s of [-1, 1]) T.cyl(0.006, 0.006, 0.14, '#eeeeee', s * 0.035, 0.44, fz(0.44) + 0.01);
     T.rbox(0.2, 0.1, 0.03, 0.02, shade(a.shirt, 0.88), 0, 0.12, fz(0.12) - 0.005);
@@ -284,13 +290,16 @@ function buildParts(a) {
     H.lathe([[0.0, -len], [pw + 0.13, -len], [pw + 0.135, -len + 0.03], [pw + 0.06, -0.12], [pw + 0.012, 0.0], [pw, 0.04], [0, 0.04]], sc, 0, 0, 0, { seg: 22, sz: 0.86 });
     H.tor(pw + 0.13, 0.012, shade(sc, 0.8), 0, -len + 0.012, 0, { rx: Math.PI / 2, ts: 22, sy: 0.86 });
   } else {
-    H.lathe([[0.0, -0.175], [0.12, -0.17], [pw - 0.02, -0.13], [pw + 0.006, -0.05], [pw + 0.004, 0.035], [0, 0.035]], a.pants, 0, 0, 0, { seg: 22, sz: 0.84 });
+    H.lathe([[0.0, -0.2], [0.05, -0.198], [hipX + 0.02, -0.17], [pw - 0.012, -0.12], [pw + 0.004, -0.06], [pw + 0.006, -0.01], [pw + 0.004, 0.035], [0, 0.035]], a.pants, 0, 0, 0, { seg: 26, sz: 0.86 });
+    // fly seam
+    H.box(0.006, 0.1, 0.004, shade(a.pants, 0.82), 0, -0.07, (pw - 0.004) * 0.86, { rx: -0.25 });
     // belt with buckle and loops
-    H.cyl(pw + 0.01, pw + 0.01, 0.04, '#2a1f18', 0, 0.015, 0, { seg: 22, sz: 0.84, open: true });
-    H.box(0.05, 0.035, 0.01, '#c9b26a', 0, 0.015, (pw + 0.01) * 0.84 + 0.003, { mat: 'std' });
-    H.box(0.03, 0.02, 0.012, '#2a1f18', 0, 0.015, (pw + 0.01) * 0.84 + 0.004);
+    H.cyl(pw + 0.014, pw + 0.014, 0.042, '#2a1f18', 0, 0.015, 0, { seg: 26, sz: 0.86, open: true });
+    H.box(0.05, 0.035, 0.01, '#c9b26a', 0, 0.015, (pw + 0.014) * 0.86 + 0.003, { mat: 'std' });
+    H.box(0.03, 0.02, 0.012, '#2a1f18', 0, 0.015, (pw + 0.014) * 0.86 + 0.004);
+    for (const s of [-1, 1]) H.box(0.014, 0.05, 0.008, '#2a1f18', s * (pw * 0.62), 0.005, (pw + 0.012) * 0.86 * 0.82, { ry: s * 0.6 }); // belt loops
     // back pockets
-    for (const s of [-1, 1]) H.box(0.075, 0.075, 0.008, shade(a.pants, 0.82), s * 0.08, -0.06, -(pw) * 0.84 + 0.004, { rx: 0.15 });
+    for (const s of [-1, 1]) H.box(0.075, 0.07, 0.006, shade(a.pants, 0.82), s * 0.085, -0.055, -(pw + 0.004) * 0.86 * 0.96 - 0.002, { ry: s * -0.35 });
     if (a.coat) {
       // trench coat skirt
       H.lathe([[pw + 0.12, -0.5], [pw + 0.08, -0.2], [pw + 0.03, -0.02], [pw + 0.03, 0.03]], a.jacket, 0, 0, 0, { seg: 22, sz: 0.88, phiStart: 0.4, phiLen: Math.PI * 2 - 0.8 });
@@ -301,7 +310,7 @@ function buildParts(a) {
   const hs = HEAD_SHAPES[a.headShape] || HEAD_SHAPES.egg;
   const R = 0.19;
   const Rx = R * hs[0], Ry = R * hs[1], Rz = R * 0.96;
-  const HC = 0.03 + Ry; // head center above neck joint
+  const HC = Ry + 0.006; // head center above neck joint
   const N = P('neck');
   N.sph(R, skin, 0, HC, 0, { sx: hs[0], sy: hs[1], sz: 0.96, ws: 22, hs: 16 });
   const surf = (x, y) => Rz * Math.sqrt(Math.max(0, 1 - (x / Rx) ** 2 - (y / Ry) ** 2));
@@ -378,7 +387,7 @@ function buildParts(a) {
   } else if (a.beard === 'goatee') {
     N.sph(0.04, hair, 0, HC - Ry * 0.78, surf(0, -Ry * 0.72) - 0.005, { sx: 1, sy: 1.3, sz: 0.7 });
   } else if (a.beard === 'stubble') {
-    N.sph(R * 1.006, shade(skin, 0.82), 0, HC, 0.003, { sx: hs[0], sy: hs[1], sz: 0.965, ts: Math.PI * 0.62, tl: Math.PI * 0.3, ws: 18, hs: 6, ps: -Math.PI * 0.35 + Math.PI / 2 - Math.PI / 2, pl: Math.PI * 2 });
+    N.sph(R * 1.014, shade(skin, 0.82), 0, HC, 0.003, { sx: hs[0], sy: hs[1], sz: 0.965, ts: Math.PI * 0.62, tl: Math.PI * 0.3, ws: 18, hs: 6, ps: -Math.PI * 0.35 + Math.PI / 2 - Math.PI / 2, pl: Math.PI * 2 });
   }
   // hair
   const hcap = (tl, tilt, scale = 1.045, col = hair) => N.sph(R * scale, col, 0, HC + 0.004, -0.004, { sx: hs[0], sy: hs[1], sz: 0.98, ts: 0, tl, rx: tilt, ws: 22, hs: 12 });
@@ -498,72 +507,167 @@ function buildParts(a) {
   }
 
   // ---------------- ARMS ----------------
+  // One continuous skinned tube per arm: it starts inside the chest, sweeps out into a
+  // round deltoid and runs down to the wrist, blending spine -> upper arm -> forearm -> hand.
   const UA = 0.27, FA = 0.235;
+  const HY = 0.88, SHY = HY + 0.445;
+  const ARM_R = [[0, 0.082], [0.05, 0.076], [0.12, 0.069], [UA - 0.04, 0.063], [UA, 0.061], [UA + 0.05, 0.062], [UA + 0.12, 0.057], [UA + FA - 0.03, 0.047], [UA + FA + 0.012, 0.044]];
+  const lerpR = (tab, x) => {
+    if (x <= tab[0][0]) return tab[0][1];
+    for (let i = 0; i < tab.length - 1; i++) {
+      if (x <= tab[i + 1][0]) { const t = (x - tab[i][0]) / (tab[i + 1][0] - tab[i][0]); return tab[i][1] + (tab[i + 1][1] - tab[i][1]) * t; }
+    }
+    return tab[tab.length - 1][1];
+  };
+  const armR = (sv) => lerpR(ARM_R, sv);
+  const cuffS = UA + FA - 0.05, hemS = 0.125;
+  const sleeveLoose = a.jacket ? 0.012 : 0.007;
   for (const side of ['l', 'r']) {
     const sx = side === 'l' ? 1 : -1;
-    const U = P(side + 'Sh'), F = P(side + 'El'), Hd = P(side + 'Hand');
+    const sh = side + 'Sh', el = side + 'El', hd = side + 'Hand';
+    const W = (sv) => (sv < 0.12 ? blend('spine', sh, sv, -0.07, 0.075) : sv < UA + 0.1 ? blend(sh, el, sv, UA - 0.05, UA + 0.05) : blend(el, hd, sv, UA + FA - 0.03, UA + FA + 0.012));
+    const stepS = longSleeve ? cuffS : hemS;
+    const colAt = (sv) => (sv < stepS ? sleeveCol : skin);
+    const rAt2 = (sv) => armR(sv) + (sv < stepS ? sleeveLoose : 0);
+    const rings = [];
+    // root inside the chest, sweeping up and out into the shoulder
+    rings.push({ c: [sx * (shX - 0.105), SHY - 0.004, 0], r: 0.045, col: sleeveCol, w: { spine: 1 } });
+    rings.push({ c: [sx * (shX - 0.064), SHY + 0.012, 0], r: 0.066 + sleeveLoose * 0.5, col: sleeveCol, w: { spine: 0.95, [sh]: 0.05 } });
+    rings.push({ c: [sx * (shX - 0.026), SHY + 0.01, 0], r: 0.079 + sleeveLoose, rz: 0.084 + sleeveLoose, col: sleeveCol, w: blend('spine', sh, -0.035, -0.07, 0.075) });
+    const samples = [0, 0.035, 0.075, 0.12, 0.17, 0.22, UA - 0.03, UA, UA + 0.035, UA + 0.085, UA + 0.14, UA + FA - 0.06, UA + FA - 0.03, UA + FA + 0.012];
+    let stepped = false;
+    for (const sv of samples) {
+      if (!stepped && sv >= stepS) {
+        rings.push({ c: [sx * shX, SHY - stepS, 0], r: armR(stepS) + sleeveLoose, col: sleeveCol, w: W(stepS) });
+        rings.push({ c: [sx * shX, SHY - stepS, 0], r: armR(stepS) * 0.97, col: skin, w: W(stepS) });
+        stepped = true;
+        if (Math.abs(sv - stepS) < 0.004) continue;
+      }
+      const rr = rAt2(sv);
+      rings.push({ c: [sx * shX, SHY - sv, 0], r: rr, rz: sv < 0.06 ? rr * 1.05 : rr, col: colAt(sv), w: W(sv) });
+    }
+    soft.tube(rings, { seg: 18 });
+
+    const U = P(sh), F = P(el), Hd = P(hd);
     if (longSleeve) {
-      U.cap(0.066, UA, sleeveCol, 0, -UA / 2, 0, { rs: 12 });
-      F.cap(0.057, FA - 0.02, sleeveCol, 0, -FA / 2 + 0.01, 0, { rs: 12 });
-      F.cyl(0.062, 0.064, 0.045, a.jacket ? shade(a.jacket, 0.85) : shade(sleeveCol, 0.85), 0, -FA + 0.04, 0, { seg: 12 });
-      if (a.jacket) F.cyl(0.05, 0.052, 0.03, '#f2efe8', 0, -FA + 0.01, 0, { seg: 12 });
+      // cuff band (+ shirt cuff peeking out of a jacket)
+      const cy = -(cuffS - UA);
+      F.tor(armR(cuffS) + sleeveLoose - 0.003, 0.0085, a.jacket ? shade(a.jacket, 0.82) : shade(sleeveCol, 0.85), 0, cy, 0, { rx: Math.PI / 2, ts: 18, rs: 6 });
+      if (a.jacket) F.cyl(armR(cuffS + 0.01) + 0.004, armR(cuffS + 0.01) + 0.004, 0.018, '#f2efe8', 0, cy - 0.012, 0, { seg: 16, open: true });
+      // soft fold lines at the elbow
+      for (const k of [-1, 1]) F.tor(armR(UA) + sleeveLoose - 0.002, 0.004, shade(sleeveCol, 0.86), 0, -0.035 + k * 0.012, 0.004, { rx: Math.PI / 2 + k * 0.15, ts: 16, rs: 4, arc: Math.PI, rz: Math.PI });
     } else {
-      U.cap(0.056, UA, skin, 0, -UA / 2, 0, { rs: 12 });
-      U.cyl(0.074, 0.07, 0.15, sleeveCol, 0, -0.04, 0, { seg: 12 });
-      U.tor(0.07, 0.01, shade(sleeveCol, 0.82), 0, -0.115, 0, { rx: Math.PI / 2, ts: 12 });
-      F.cap(0.05, FA - 0.01, skin, 0, -FA / 2 + 0.005, 0, { rs: 12 });
-      if (a.badge && side === 'l' && a.shirtStyle === 'uniform') U.box(0.01, 0.05, 0.04, '#d8b440', 0.074 * sx, -0.06, 0, {});
+      U.tor(armR(hemS) + sleeveLoose - 0.002, 0.0095, shade(sleeveCol, 0.82), 0, -hemS, 0, { rx: Math.PI / 2, ts: 18, rs: 6 });
+      if (a.badge && side === 'l' && a.shirtStyle === 'uniform') U.box(0.01, 0.05, 0.04, '#d8b440', (armR(0.06) + sleeveLoose) * sx, -0.06, 0, {});
     }
-    // watch on left wrist sometimes
-    if (side === 'l' && a.seed % 4 === 1) F.cyl(0.054, 0.054, 0.025, '#2a2a2a', 0, -FA + 0.015, 0, { seg: 10 });
-    // HAND: palm + four fingers + thumb, palm facing the body
-    const mx = -sx; // medial direction
-    Hd.sph(0.048, skin, 0.0, -0.045, 0, { sx: 0.62, sy: 1.0, sz: 0.95, ws: 12, hs: 8 });
+    // watch on the left wrist sometimes
+    if (side === 'l' && a.seed % 4 === 1 && !longSleeve) {
+      F.cyl(armR(UA + FA - 0.035) + 0.006, armR(UA + FA - 0.035) + 0.006, 0.022, '#2a2a2a', 0, -FA + 0.035, 0, { seg: 16 });
+      F.cyl(0.018, 0.018, 0.012, '#d8d0b8', sx * (armR(UA + FA - 0.035) + 0.008), -FA + 0.035, 0, { rz: Math.PI / 2, seg: 12, mat: 'std' });
+    }
+    // HAND: a big, friendly cartoon hand - padded palm, four chunky fingers and a thumb
+    const mx = -sx; // towards the body
+    Hd.sph(0.064, skin, mx * 0.004, -0.058, 0.002, { sx: 0.58, sy: 1.0, sz: 0.98, ws: 16, hs: 12 });
+    Hd.sph(0.05, skin, mx * 0.002, -0.022, 0, { sx: 0.7, sy: 0.6, sz: 0.85, ws: 12, hs: 8 }); // wrist pad
     for (let f = 0; f < 4; f++) {
-      const fz2 = -0.026 + f * 0.0175;
-      const flen = [0.03, 0.038, 0.036, 0.028][f];
-      Hd.cap(0.0128, flen, skin, mx * 0.008, -0.088 - flen * 0.3, fz2 + 0.004, { rz: mx * 0.25, rx: -0.08 + f * 0.04, rs: 6, cs: 3 });
+      const fz2 = -0.034 + f * 0.0225;
+      const flen = [0.034, 0.044, 0.042, 0.032][f];
+      Hd.cap(0.0175, flen, skin, mx * 0.01, -0.112 - flen * 0.32, fz2, { rz: mx * 0.22, rx: -0.12 + f * 0.08, rs: 8, cs: 4 });
+      Hd.sph(0.0035, shade(skin, 1.08), mx * 0.012 - mx * 0.016, -0.125 - flen * 0.55, fz2, { ws: 5, hs: 4 }); // nail hint
     }
-    Hd.cap(0.0145, 0.03, skin, mx * 0.012, -0.045, 0.04, { rx: -0.9, rz: mx * 0.35, rs: 6, cs: 3 });
+    Hd.cap(0.0195, 0.036, skin, mx * 0.022, -0.052, 0.046, { rx: -0.85, rz: mx * 0.4, rs: 8, cs: 4 });
   }
 
   // ---------------- LEGS ----------------
   const TH = 0.36, SH = 0.345;
   const bareLegs = a.pantsStyle === 'dress' || a.pantsStyle === 'skirt';
+  const shorts = a.pantsStyle === 'shorts';
+  const HJY = HY - 0.075;
+  const LEG_R = [[-0.05, 0.084], [0, 0.088], [0.07, 0.086], [0.15, 0.081], [TH - 0.06, 0.071], [TH, 0.067], [TH + 0.05, 0.068], [TH + 0.13, 0.07], [TH + SH - 0.08, 0.056], [TH + SH - 0.03, 0.05], [TH + SH + 0.01, 0.048]];
+  const PANT_R = [[-0.05, 0.092], [0, 0.097], [0.15, 0.092], [TH, 0.082], [TH + 0.15, 0.078], [TH + SH, 0.079]];
+  const tights = bareLegs && a.seed % 3 === 0 ? shade(a.pants, 0.55) : null;
+  const sock = shorts ? '#f2f0ea' : null;
   for (const side of ['l', 'r']) {
-    const Th = P(side + 'Hip'), Sn = P(side + 'Knee'), Ft = P(side + 'Foot');
-    if (bareLegs) {
-      Th.cap(0.068, TH, skin, 0, -TH / 2, 0, { rs: 12 });
-      Sn.cap(0.058, SH, skin, 0, -SH / 2, 0, { rs: 12 });
-      if (a.seed % 2) Sn.cyl(0.062, 0.062, 0.22, shade(a.pants, 0.6), 0, -0.2, 0, { seg: 12 }); // tights/boots
-    } else if (a.pantsStyle === 'shorts') {
-      Th.cap(0.068, TH, skin, 0, -TH / 2, 0, { rs: 12 });
-      Th.cyl(0.094, 0.09, 0.2, a.pants, 0, -0.08, 0, { seg: 12 });
-      Th.tor(0.09, 0.01, shade(a.pants, 0.82), 0, -0.18, 0, { rx: Math.PI / 2, ts: 12 });
-      Sn.cap(0.058, SH, skin, 0, -SH / 2, 0, { rs: 12 });
-      Sn.cyl(0.062, 0.064, 0.07, '#f2f2ee', 0, -SH + 0.03, 0, { seg: 12 });
+    const sx = side === 'l' ? 1 : -1;
+    const hp = side + 'Hip', kn = side + 'Knee', ft = side + 'Foot';
+    const W = (sv) => (sv < 0.12 ? blend('hips', hp, sv, -0.07, 0.065) : sv < TH + 0.1 ? blend(hp, kn, sv, TH - 0.05, TH + 0.05) : blend(kn, ft, sv, TH + SH - 0.035, TH + SH + 0.01));
+    const rings = [];
+    const legCol = tights || skin;
+    rings.push({ c: [sx * hipX * 0.55, HJY + 0.085, 0], r: 0.06, col: bareLegs ? legCol : a.pants, w: { hips: 1 } });
+    if (!bareLegs && !shorts) {
+      // full trousers down to the shoe
+      for (const sv of [-0.05, 0, 0.06, 0.13, 0.2, TH - 0.08, TH - 0.02, TH + 0.04, TH + 0.12, TH + 0.22, TH + SH - 0.04, TH + SH + 0.004]) {
+        rings.push({ c: [sx * hipX, HJY - sv, 0], r: lerpR(PANT_R, sv), col: a.pants, w: W(sv) });
+      }
     } else {
-      Th.cap(0.084, TH, a.pants, 0, -TH / 2, 0, { rs: 12 });
-      Sn.cap(0.072, SH - 0.01, a.pants, 0, -SH / 2 + 0.005, 0, { rs: 12 });
-      Sn.cyl(0.08, 0.084, 0.06, shade(a.pants, 0.9), 0, -SH + 0.045, 0, { seg: 12 });
-      if (a.coat) Sn.cyl(0.081, 0.081, 0.01, shade(a.pants, 0.7), 0, -SH + 0.075, 0, { seg: 12 });
+      const topCol = shorts ? a.pants : legCol;
+      const hem = shorts ? 0.19 : -1;
+      const sockS = sock ? TH + SH - 0.075 : 99;
+      for (const sv of [-0.05, 0, 0.06, 0.13, 0.19, 0.25, TH - 0.06, TH, TH + 0.05, TH + 0.13, TH + SH - 0.075, TH + SH - 0.03, TH + SH + 0.01]) {
+        if (Math.abs(sv - hem) < 1e-6) {
+          rings.push({ c: [sx * hipX, HJY - sv, 0], r: lerpR(PANT_R, sv) + 0.004, col: topCol, w: W(sv) });
+          rings.push({ c: [sx * hipX, HJY - sv, 0], r: lerpR(LEG_R, sv) * 0.97, col: legCol, w: W(sv) });
+          continue;
+        }
+        if (Math.abs(sv - sockS) < 1e-6) {
+          rings.push({ c: [sx * hipX, HJY - sv, 0], r: lerpR(LEG_R, sv), col: legCol, w: W(sv) });
+          rings.push({ c: [sx * hipX, HJY - sv, 0], r: lerpR(LEG_R, sv) + 0.006, col: sock, w: W(sv) });
+          continue;
+        }
+        const inShort = sv < hem;
+        const col = inShort ? topCol : sv > sockS ? sock : legCol;
+        const r = inShort ? lerpR(PANT_R, sv) + 0.004 : lerpR(LEG_R, sv) + (sv > sockS ? 0.006 : 0);
+        rings.push({ c: [sx * hipX, HJY - sv, 0], r, rz: r * (sv > TH && sv < TH + 0.2 ? 1.04 : 1), fwd: sv > TH + 0.06 && sv < TH + 0.2 && !inShort ? -0.006 : 0, col, w: W(sv) });
+      }
     }
-    // shoes
+    soft.tube(rings, { seg: 18 });
+
+    const Th = P(hp), Sn = P(kn), Ft = P(ft);
+    if (shorts) Th.tor(lerpR(PANT_R, 0.19) + 0.002, 0.009, shade(a.pants, 0.82), 0, -0.19, 0, { rx: Math.PI / 2, ts: 18 });
+    if (!bareLegs && !shorts) {
+      // trouser hem and a soft crease down the front
+      Sn.tor(lerpR(PANT_R, TH + SH) - 0.002, 0.008, shade(a.pants, 0.84), 0, -SH + 0.012, 0, { rx: Math.PI / 2, ts: 18, rs: 5 });
+      Th.box(0.006, TH * 0.8, 0.004, shade(a.pants, 0.88), 0, -TH * 0.5, lerpR(PANT_R, TH * 0.5) - 0.001, {});
+      Sn.box(0.006, SH * 0.85, 0.004, shade(a.pants, 0.88), 0, -SH * 0.5, lerpR(PANT_R, TH + SH * 0.5) - 0.001, {});
+      if (a.coat) Sn.tor(lerpR(PANT_R, TH + SH) + 0.002, 0.006, shade(a.pants, 0.7), 0, -SH + 0.04, 0, { rx: Math.PI / 2, ts: 18 });
+    }
+    // shoes: chunky and rounded
     const sole = a.shoeStyle === 'sneaker' ? '#f0ede6' : shade(a.shoes, 0.6);
-    Ft.rbox(0.12, 0.035, 0.27, 0.015, sole, 0, -0.083, 0.045, {});
-    Ft.sph(0.068, a.shoes, 0, -0.052, 0.058, { sx: 0.98, sy: 0.72, sz: 1.75, ws: 14, hs: 10 });
-    Ft.cyl(0.066, 0.07, a.shoeStyle === 'boot' ? 0.12 : 0.055, a.shoes, 0, a.shoeStyle === 'boot' ? -0.015 : -0.04, -0.005, { seg: 12 });
+    Ft.rbox(0.13, 0.04, 0.285, 0.017, sole, 0, -0.083, 0.048, {});
+    Ft.sph(0.074, a.shoes, 0, -0.05, 0.06, { sx: 0.97, sy: 0.72, sz: 1.72, ws: 18, hs: 12 });
+    Ft.cyl(0.07, 0.074, a.shoeStyle === 'boot' ? 0.12 : 0.055, a.shoes, 0, a.shoeStyle === 'boot' ? -0.015 : -0.04, -0.005, { seg: 16 });
     if (a.shoeStyle === 'sneaker') {
-      Ft.box(0.122, 0.018, 0.1, a.shirt2, 0, -0.05, 0.02, {});
-      for (let i = 0; i < 3; i++) Ft.box(0.06, 0.008, 0.012, '#fafafa', 0, -0.012 - i * 0.004, 0.06 + i * 0.03, { rx: 0.4 });
+      Ft.box(0.132, 0.02, 0.11, a.shirt2, 0, -0.05, 0.02, {});
+      for (let i = 0; i < 3; i++) Ft.box(0.064, 0.008, 0.012, '#fafafa', 0, -0.01 - i * 0.004, 0.065 + i * 0.03, { rx: 0.4 });
     } else if (a.shoeStyle === 'dress') {
-      Ft.sph(0.04, shade(a.shoes, 1.3), 0, -0.03, 0.12, { sx: 1.3, sy: 0.6, sz: 1.2 });
+      Ft.sph(0.044, shade(a.shoes, 1.3), 0, -0.028, 0.125, { sx: 1.3, sy: 0.6, sz: 1.2 });
     } else {
-      for (let i = 0; i < 4; i++) Ft.box(0.07, 0.006, 0.01, '#c9a56a', 0, 0.02 - i * 0.025, 0.06 - i * 0.004, {});
+      for (let i = 0; i < 4; i++) Ft.box(0.074, 0.006, 0.01, '#c9a56a', 0, 0.02 - i * 0.025, 0.064 - i * 0.004, {});
     }
   }
 
-  return { parts, shX, HC, ex, ey, ez, er, armOut, UA, FA, TH, SH, Rx, Ry, Rz, tp };
+  // ---- how far the arms must hang out so they clear the belly / skirt ----
+  const bodyR = (y) => {
+    if (y >= -0.07) return rAt(Math.min(0.57, y)) * (a.jacket ? 1.055 : 1);
+    const dy = -y;
+    if (a.coat) return pw + 0.03 + dy * 0.18;
+    if (a.pantsStyle === 'dress' || a.pantsStyle === 'skirt') return pw + 0.012 + Math.min(1, dy / 0.12) * 0.05 + Math.max(0, dy - 0.12) * 0.2;
+    return pw + 0.006;
+  };
+  let armOut = 0.06;
+  for (; armOut < 0.6; armOut += 0.01) {
+    let ok = true;
+    for (let sv = 0.2; sv <= UA + FA + 0.001; sv += 0.025) {
+      const x = shX + Math.sin(armOut) * sv;
+      const y = 0.445 - Math.cos(armOut) * sv;
+      const extra = sv < UA ? -0.014 : 0.006;
+      if (x - rAt2Max(sv) < bodyR(y) + extra) { ok = false; break; }
+    }
+    if (ok) break;
+  }
+  function rAt2Max(sv) { return armR(sv) + (longSleeve || sv < hemS ? sleeveLoose : 0); }
+
+  return { parts, soft, shX, hipX, HC, ex, ey, ez, er, armOut, UA, FA, TH, SH, Rx, Ry, Rz, tp };
 }
 
 const BONE_DEFS = (d) => [
@@ -579,10 +683,10 @@ const BONE_DEFS = (d) => [
   ['rSh', 'spine', [-d.shX, 0.445, 0]],
   ['rEl', 'rSh', [0, -d.UA, 0]],
   ['rHand', 'rEl', [0, -d.FA, 0]],
-  ['lHip', 'hips', [0.095, -0.075, 0]],
+  ['lHip', 'hips', [d.hipX, -0.075, 0]],
   ['lKnee', 'lHip', [0, -d.TH, 0]],
   ['lFoot', 'lKnee', [0, -d.SH, 0]],
-  ['rHip', 'hips', [-0.095, -0.075, 0]],
+  ['rHip', 'hips', [-d.hipX, -0.075, 0]],
   ['rKnee', 'rHip', [0, -d.TH, 0]],
   ['rFoot', 'rKnee', [0, -d.SH, 0]],
 ];
@@ -624,6 +728,10 @@ export function buildCharacterMesh(a, material) {
     g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4));
     geos.push(g);
   });
+  const boneIndex = {};
+  list.forEach((b, i) => { boneIndex[b.name] = i; });
+  const sg = d.soft.toGeometry(boneIndex);
+  if (sg) geos.push(sg);
   const geo = mergeGeometries(geos, false);
   const mesh = new THREE.SkinnedMesh(geo, material || getCharMat());
   mesh.add(bones.root);

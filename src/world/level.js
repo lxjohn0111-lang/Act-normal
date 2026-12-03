@@ -225,8 +225,11 @@ export class Level {
     group.userData.fade = 1;
     this.root.add(group);
     this.walls.push(group);
-    // door frames
-    for (const d of doors) this.doorFrame(horiz, sx, sz, z0, x0, d, t, opts);
+    // door frames (+ remember doorways so props can be kept clear of them)
+    for (const d of doors) {
+      this.doorFrame(horiz, sx, sz, z0, x0, d, t, opts);
+      (this.doorways || (this.doorways = [])).push({ x: horiz ? sx + d.at : x0, z: horiz ? z0 : sz + d.at, horiz, w: d.w });
+    }
     return group;
   }
   wallMat(color, tex) {

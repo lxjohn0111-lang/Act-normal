@@ -167,7 +167,7 @@ export class Menus {
       <h1>${title}</h1><p style="opacity:.75">${sub}</p>
       <p>Stolen: <b>${g.stolen.length}</b> / ${g.quota} needed</p>
       <div class="row" style="flex-direction:column">
-        ${canCont ? `<button class="btn green big" data-act="continue">${reason === 'time' ? '⏱ +60 SECONDS' : '🥸 ONE MORE DISGUISE'} <span class="ad">AD</span></button>` : ''}
+        ${canCont ? `<button class="btn green big" data-act="continue">${reason === 'time' ? '⏱ +90 SECONDS' : '🥸 ONE MORE DISGUISE'} <span class="ad">AD</span></button>` : ''}
         <button class="btn ${canCont ? 'ghost' : 'green big'}" data-act="retry">↻ TRY AGAIN</button>
         <button class="btn ghost small" data-act="hideout">🏠 Hideout</button>
       </div></div>`, 'clear');

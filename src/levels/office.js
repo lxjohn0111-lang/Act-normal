@@ -6,7 +6,7 @@ import { carpetTex, woodTex, tileTex, skylineTex, wallTex, paintingTex } from '.
 
 export const officeDef = {
   id: 'office', name: 'Nine to Thief', place: 'Dunder & Co. Offices', theme: 'office', seed: 11,
-  time: 210, quota: 4, npcs: 18, detectives: 1, dark: false,
+  time: 390, quota: 4, npcs: 18, detectives: 1, dark: false,
   desc: 'Late shift at the office. Swipe the valuables and leave by the elevator.',
   build: buildOffice,
 };
@@ -115,15 +115,15 @@ function buildOffice(game) {
   L.addSpot({ type: 'coffee', anim: 'drink', x: 16.7, z: -3.4, ry: Math.PI / 2, dur: [6, 12], label: 'Grab a coffee' });
   L.addSpot({ type: 'counter', anim: 'counter', x: 16.75, z: -1.4, ry: Math.PI / 2, dur: [5, 10], label: 'Make a sandwich' });
   P.rug(L, 8, -0.5, 5.4, 4.2, 0, '#3a5a6a', '#d8c8a0');
-  P.sofa(L, 8, -2.4, 0, '#e6dccb', 3);
+  P.sofa(L, 8, -2.25, 0, '#e6dccb', 3);
   P.sofa(L, 8, 1.6, Math.PI, '#e6dccb', 3, { pillowColor: '#3a8a8a' });
-  P.coffeeTable(L, 8, -0.4, 0);
+  P.coffeeTable(L, 8, -0.2, 0);
   P.floorLamp(L, 4.6, -2.6, '#ffd8a8');
   P.floorLamp(L, 11.4, 2.0, '#ffd8a8');
   P.plant(L, 4.3, 1.9, 'monstera', 1.1, '#e8e2d6');
   P.plant(L, 2.8, -4.3, 'spiky', 1.2);
-  P.vendingMachine(L, 13.5, 3.4, Math.PI);
-  P.vendingMachine(L, 12.3, 3.4, Math.PI);
+  P.vendingMachine(L, 12.1, 3.4, Math.PI);
+  P.vendingMachine(L, 10.9, 3.4, Math.PI);
   P.waterCooler(L, 15.2, -4.4, 0);
   const t1 = L.addSpot({ type: 'chat', anim: 'talk', x: 14.0, z: -1.2, ry: -Math.PI / 2, dur: [8, 14], label: 'Small talk' });
   void t1;
@@ -223,6 +223,7 @@ function glassWall(L, x0, z0, x1, z1, doors) {
     const px = horiz ? sx + d.at : x0, pz = horiz ? z0 : sz + d.at;
     const w = b.at(px, 0, pz, horiz ? 0 : Math.PI / 2);
     w.box(d.w + 0.1, 0.1, 0.12, '#3a3d45', 0, 2.85, 0, { mat: 'metal' });
+    (L.doorways || (L.doorways = [])).push({ x: px, z: pz, horiz, w: d.w });
   }
   void paintingTex;
 }

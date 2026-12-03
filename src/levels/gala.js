@@ -7,7 +7,7 @@ import { Builder } from '../gfx/builder.js';
 
 export const galaDef = {
   id: 'gala', name: 'Black Tie Burglary', place: 'Vandermoney Mansion Gala', theme: 'gala', seed: 53,
-  time: 240, quota: 4, npcs: 22, detectives: 2, dark: false, danceOk: true,
+  time: 450, quota: 4, npcs: 22, detectives: 2, dark: false, danceOk: true,
   desc: 'Champagne, jazz and priceless trinkets. Dancing is totally normal here - use it.',
   lootPreview: ['egg', 'necklace', 'sax', 'record'],
   roles: ['waiter', 'waiter', 'waiter', 'waiter'],
@@ -63,7 +63,7 @@ function buildGala(game) {
   for (let i = 0; i < 3; i++) b.box(2.0, 0.12, 0.35, '#3a2418', 0, 0.06 + i * 0.13, -10.1 + (2 - i) * 0.3 - 0.6, {});
   L.addCollider(-4.5, -13.9, 4.5, -10.3, 0.5);
   curtains(L, 0, -13.7, 9.6);
-  grandPiano(L, -5.4, -9.0, Math.PI / 2);
+  grandPiano(L, -4.7, -9.0, Math.PI / 2);
   drumKit(L, 1.2, -12.6);
   doubleBass(L, 3.4, -12.2);
   micStand(L, 0, -10.9);
@@ -76,11 +76,11 @@ function buildGala(game) {
   const ch1 = chandelier(L, -3.2, -1.6);
   const ch2 = chandelier(L, 3.2, -1.6);
   // side tables with champagne & seating around the dance floor
-  for (const [x, z] of [[-6.4, -4.5], [6.4, -4.5], [-6.4, 1.6], [6.4, 1.6]]) highTable(L, x, z);
+  for (const [x, z] of [[-6.4, -1.1], [6.4, -4.5], [-6.4, 1.9], [6.4, 1.6]]) highTable(L, x, z);
   for (const [x, z, ry] of [[-6.5, 4.7, Math.PI], [6.5, 4.7, Math.PI]]) P.sofa(L, x, z, ry, '#7a1a2a', 2, { pillowColor: GOLD });
   // champagne tower
-  champagneTower(L, 6.4, -8.6);
-  L.addSpot({ type: 'champ', anim: 'drink', x: 5.4, z: -8.6, ry: Math.PI / 2, dur: [6, 12], label: 'Sip champagne' });
+  champagneTower(L, 6.2, -7.4);
+  L.addSpot({ type: 'champ', anim: 'drink', x: 5.2, z: -7.4, ry: Math.PI / 2, dur: [6, 12], label: 'Sip champagne' });
   P.plant(L, -7.3, -13.2, 'palm', 1.3, GOLD);
   P.plant(L, 7.3, -13.2, 'palm', 1.3, GOLD);
   P.plant(L, -7.4, -6.6, 'palm', 1.2, GOLD);

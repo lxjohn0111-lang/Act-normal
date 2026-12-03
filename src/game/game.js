@@ -152,13 +152,13 @@ export class Game {
         if (Math.hypot(x - L.spawn.x, z - L.spawn.z) > 9) break;
       }
       const p = this.spawnPerson(app, 'hunter', x, z);
-      const h = new Detective(this, p, { flashlight: !!def.dark, range: def.dark ? 11 : 13 + tier * 0.5, runSpeed: 4.0 + tier * 0.08 });
+      const h = new Detective(this, p, { flashlight: !!def.dark, range: def.dark ? 10 : 12 + tier * 0.4, runSpeed: 3.7 + tier * 0.07 });
       this.hunters.push(h);
     }
     // run state
     this.suspicion = 0;
     this.lives = this.upg.lives;
-    this.timeLeft = Math.max(120, def.time - tier * 12);
+    this.timeLeft = Math.max(300, def.time - tier * 15);
     this.timeTotal = this.timeLeft;
     this.quota = Math.min(L.loot.length, def.quota + (tier >= 2 ? 1 : 0));
     this.stolen = [];
@@ -166,7 +166,7 @@ export class Game {
     this.framed = 0;
     this.chased = false;
     this.caughtCount = 0;
-    this.heat = 1 + tier * 0.12;
+    this.heat = 1 + tier * 0.1;
     this.busted = false;
     this.wrongArrestDone = false;
     this.continueUsed = false;
@@ -177,6 +177,7 @@ export class Game {
     for (const l of L.loot) { l.outline = this.fx.makeOutline(l.mesh); l.sparkT = Math.random(); }
     this.beacon = this.makeBeacon(L);
     this.marker = this.makeMarker();
+    this.guide = this.makeExitGuide();
     this.hud.setupLevel(def, L);
     this.snapCamera();
     this.persist();
@@ -213,6 +214,96 @@ export class Game {
     this.level.root.add(g);
     return g;
   }
+  // Glowing chevrons on the floor + a bobbing arrow over the thief's head that lead
+  // the way to the exit once the quota is stolen.
+  makeExitGuide() {
+    const sh = new THREE.Shape();
+    sh.moveTo(0, 0.3); sh.lineTo(0.4, -0.1); sh.lineTo(0.4, -0.32); sh.lineTo(0, 0.06); sh.lineTo(-0.4, -0.32); sh.lineTo(-0.4, -0.1); sh.closePath();
+    const cg = new THREE.ShapeGeometry(sh);
+    cg.rotateX(Math.PI / 2);
+    const N = 22;
+    const chev = new THREE.InstancedMesh(cg, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false }), N);
+    chev.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    for (let i = 0; i < N; i++) chev.setColorAt(i, new THREE.Color(0, 0, 0));
+    chev.count = 0;
+    chev.frustumCulled = false;
+    chev.renderOrder = 2;
+    this.level.root.add(chev);
+    // head arrow: a chunky 3D arrow with a dark rim so it reads on any floor
+    const ash = new THREE.Shape();
+    ash.moveTo(0, 0.42); ash.lineTo(0.3, 0.08); ash.lineTo(0.12, 0.08); ash.lineTo(0.12, -0.32); ash.lineTo(-0.12, -0.32); ash.lineTo(-0.12, 0.08); ash.lineTo(-0.3, 0.08); ash.closePath();
+    const ag = new THREE.ExtrudeGeometry(ash, { depth: 0.09, bevelEnabled: true, bevelSize: 0.025, bevelThickness: 0.025, bevelSegments: 2 });
+    ag.translate(0, 0, -0.045);
+    ag.rotateX(Math.PI / 2);
+    const arrow = new THREE.Group();
+    const am = new THREE.Mesh(ag, new THREE.MeshStandardMaterial({ color: 0x4dff6a, emissive: 0x2acc44, emissiveIntensity: 0.9, roughness: 0.4 }));
+    const rim = new THREE.Mesh(ag, new THREE.MeshBasicMaterial({ color: 0x0c3a14, side: THREE.BackSide }));
+    rim.scale.setScalar(1.18);
+    arrow.add(rim, am);
+    arrow.visible = false;
+    this.level.root.add(arrow);
+    return { chev, arrow, N, path: null, pathT: 0, len: 0, shown: 0 };
+  }
+
+  updateExitGuide(dt) {
+    const G = this.guide, L = this.level;
+    if (!G || !L.exit) return;
+    const pl = this.player && this.player.p;
+    const on = L.exit.open && this.state === 'play' && pl && !pl.hidden;
+    G.shown = clamp(G.shown + (on ? dt * 2.5 : -dt * 4), 0, 1);
+    if (G.shown <= 0) { G.chev.count = 0; G.arrow.visible = false; this.hud.exitGuide(null); return; }
+    G.pathT -= dt;
+    if (G.pathT <= 0 || !G.path) {
+      G.pathT = 0.35;
+      const p = L.findPath(pl.pos.x, pl.pos.z, L.exit.x, L.exit.z) || [[L.exit.x, L.exit.z]];
+      G.path = p;
+    }
+    // polyline from the thief to the exit
+    const pts = [[pl.pos.x, pl.pos.z], ...G.path];
+    let total = 0;
+    for (let i = 1; i < pts.length; i++) total += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+    G.len = total;
+    const at = (d) => {
+      for (let i = 1; i < pts.length; i++) {
+        const a = pts[i - 1], b = pts[i];
+        const sl = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        if (d <= sl || i === pts.length - 1) {
+          const t = sl > 1e-6 ? Math.min(1, d / sl) : 1;
+          return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, Math.atan2(b[0] - a[0], b[1] - a[1])];
+        }
+        d -= sl;
+      }
+      const e = pts[pts.length - 1];
+      return [e[0], e[1], 0];
+    };
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3(1, 1, 1), col = new THREE.Color();
+    let n = 0;
+    const step = 0.9, start = 1.1, end = Math.min(total - 0.6, start + step * (G.N - 1));
+    for (let d = start; d <= end && n < G.N; d += step, n++) {
+      const [x, z, yaw] = at(d);
+      e.set(0, yaw, 0); q.setFromEuler(e);
+      const wave = Math.max(0, Math.sin(this.time * 6 - n * 0.75));
+      const fade = Math.min(1, (end - d + 0.5) / 2.0) * G.shown;
+      const k = (0.28 + 0.72 * wave * wave) * fade;
+      sc.setScalar(0.85 + wave * 0.2);
+      m.compose(v.set(x, 0.045, z), q, sc);
+      G.chev.setMatrixAt(n, m);
+      G.chev.setColorAt(n, col.setRGB(0.25 * k, 1.0 * k, 0.35 * k));
+    }
+    G.chev.count = n;
+    G.chev.instanceMatrix.needsUpdate = true;
+    if (G.chev.instanceColor) G.chev.instanceColor.needsUpdate = true;
+    // head arrow points along the route
+    const [ax, az] = at(Math.min(total, 1.6));
+    const yaw = Math.atan2(ax - pl.pos.x, az - pl.pos.z);
+    const h = (pl.app ? pl.app.height : 1) * 2.15 + 0.35 + Math.sin(this.time * 4) * 0.08 + pl.y;
+    G.arrow.visible = true;
+    G.arrow.position.set(pl.pos.x, h, pl.pos.z);
+    G.arrow.rotation.set(0, yaw, 0);
+    G.arrow.scale.setScalar(0.9 * G.shown + Math.sin(this.time * 8) * 0.03);
+    this.hud.exitGuide(L.exit.label, total);
+  }
+
   makeMarker() {
     const m = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.5, 32), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.0, depthWrite: false }));
     m.rotation.x = -Math.PI / 2; m.position.y = 0.025;
@@ -360,9 +451,9 @@ export class Game {
       let d = 99;
       for (const h of seers) d = Math.min(d, h.p.dist(pp));
       const prox = clamp(1.45 - d / 14, 0.55, 1.45);
-      if (pl.running) { gain += 44 * prox * this.upg.runSus; why = 'Running!'; }
-      if (pl.jumpT > 0) { gain += 34 * prox; why = 'Jumping around!'; }
-      if (pl.stealing) { gain += 130 * prox; why = 'Stealing!'; }
+      if (pl.running) { gain += 30 * prox * this.upg.runSus; why = 'Running!'; }
+      if (pl.jumpT > 0) { gain += 22 * prox; why = 'Jumping around!'; }
+      if (pl.stealing) { gain += 95 * prox; why = 'Stealing!'; }
       if (this.inRestricted(pp.pos.x, pp.pos.z)) { gain += 14; why = why || 'Restricted area!'; }
       if (pl.idleT > 7 && d < 5 && !pl.blending) { gain += 6; why = why || 'Loitering...'; }
       if (pl.emote === 'dance' && !this.level.def.danceOk) { gain += 8; why = why || 'Weird dancing...'; }
@@ -375,8 +466,8 @@ export class Game {
     } else if (this.time - this.lastGainT > 1.2) {
       const chasing = this.hunters.some((h) => h.state === 'chase');
       if (!chasing) {
-        let decay = this.seen ? 2.5 : 7;
-        if (pl.blending) decay += 9;
+        let decay = this.seen ? 4 : 10;
+        if (pl.blending) decay += 11;
         if (this.crowdBonus()) decay += 5;
         this.suspicion = clamp(this.suspicion - decay * dt * this.upg.calm, 0, 100);
       }
@@ -462,7 +553,7 @@ export class Game {
       c.sees = inCone;
       c.cone.material.color.set(inCone ? (pl.stealing || pl.running ? 0xff3030 : 0xffc040) : 0xfff0a0);
       if (inCone && (pl.stealing || pl.running)) {
-        this.suspicion = clamp(this.suspicion + (pl.stealing ? 90 : 25) * dt * this.heat, 0, 100);
+        this.suspicion = clamp(this.suspicion + (pl.stealing ? 65 : 18) * dt * this.heat, 0, 100);
         this.lastGainT = this.time;
         this.hud.flashReason('Security camera!');
         c.alarmT = (c.alarmT || 0) + dt;
@@ -526,6 +617,7 @@ export class Game {
       if (l.outline.visible) this.fx.outlineMat.color.set(this.watchers > 0 ? 0xff6a50 : 0x7dff6a);
       if (!pl.stealing || pl.stealTarget !== l) l.progress = Math.max(0, (l.progress || 0) - dt * 0.35);
     }
+    this.updateExitGuide(dt);
     if (this.beacon) {
       this.beacon.visible = this.level.exit.open;
       this.beacon.userData.mat.uniforms.t.value += dt;
@@ -578,12 +670,12 @@ export class Game {
       this.level.exit.open = true;
       if (this.level.exit.onOpen) this.level.exit.onOpen();
       this.audio.ding();
-      this.hud.toast(`🚪 Quota reached! Escape via the ${this.level.exit.label} - or grab more loot`, 'good', 3.5);
+      this.hud.toast(`🚪 Quota reached! Follow the green arrows to the ${this.level.exit.label} - or grab more loot`, "good", 4);
     } else if (this.stolen.length === this.level.loot.length) {
       this.hud.toast('💰 Everything stolen! Now get out!', 'good', 2.5);
     }
     this.heat += 0.04;
-    if (this.chaseSpeedMul < 1.1) this.chaseSpeedMul += 0.015;
+    if (this.chaseSpeedMul < 1.06) this.chaseSpeedMul += 0.01;
   }
 
   onLootDiscovered(l, h) {
@@ -744,7 +836,7 @@ export class Game {
     const ok = await this.rewardedAd();
     if (!ok) return false;
     this.continueUsed = true;
-    if (reason === 'time') this.timeLeft += 60;
+    if (reason === "time") this.timeLeft += 90;
     else { this.lives = 1; }
     this.menus.hideAll();
     this.lineup.active = false;
@@ -765,7 +857,7 @@ export class Game {
     if (!this.chased) bonuses.push(['Ghost (never chased)', 250]);
     if (this.caughtCount === 0) bonuses.push(['Clean getaway', 200]);
     if (this.framed) bonuses.push([`Framed ${this.framed} innocent${this.framed > 1 ? 's' : ''}`, this.framed * 150]);
-    const tb = Math.round(this.timeLeft * 2);
+    const tb = Math.round(this.timeLeft * 1.1);
     if (tb > 0) bonuses.push(['Time bonus', tb]);
     const extra = this.runCash - loot; // inspection passes etc.
     if (extra > this.framed * 150) bonuses.push(['Smooth talking', extra - this.framed * 150]);

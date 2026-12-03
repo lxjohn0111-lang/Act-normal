@@ -66,6 +66,11 @@ button { font-family: var(--b); cursor: pointer; border: none; color: inherit; }
 #sus-reason.on { opacity: 1; }
 #lives { margin-top: 4px; display: flex; gap: 4px; font-size: 20px; filter: drop-shadow(0 2px 1px rgba(0,0,0,0.5)); }
 #lives .dead { opacity: 0.25; filter: grayscale(1); }
+#exit-guide { margin-top: 8px; display: flex; align-items: center; gap: 8px; padding: 7px 16px 7px 12px; border-radius: 999px; background: linear-gradient(#5be36a, #2fb345); border: 3px solid #0e3a16; box-shadow: 0 4px 0 #0e3a16, 0 8px 18px rgba(0,0,0,0.35); font-family: var(--h); font-size: 20px; color: #fff; -webkit-text-stroke: 1px #0e3a16; text-shadow: 0 2px 0 #0e3a16; animation: egBob 1.1s ease-in-out infinite; white-space: nowrap; }
+#exit-guide.hidden { display: none; }
+#eg-icon { font-size: 22px; -webkit-text-stroke: 0; }
+#eg-dist { background: rgba(0,0,0,0.25); border-radius: 999px; padding: 1px 10px; font-size: 17px; }
+@keyframes egBob { 0%, 100% { transform: translateY(0) scale(1); } 50% { transform: translateY(-3px) scale(1.04); } }
 
 #hud-tr { position: absolute; right: 14px; top: 14px; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
 #timer { font-family: var(--h); font-size: 30px; padding: 4px 16px; min-width: 104px; text-align: center; }

@@ -10,7 +10,7 @@ import { makeRng } from '../core/util.js';
 
 export const museumDef = {
   id: 'museum', name: 'Art Attack', place: 'Grand Natural History Museum', theme: 'museum', seed: 37,
-  time: 240, quota: 4, npcs: 18, detectives: 2, dark: false,
+  time: 450, quota: 4, npcs: 18, detectives: 2, dark: false,
   desc: 'Cameras sweep, lasers blink, and the diamond sits in a restricted vault. Time it right.',
   lootPreview: ['diamond', 'mask', 'painting', 'crown'],
   build: buildMuseum,

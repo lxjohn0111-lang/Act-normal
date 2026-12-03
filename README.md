@@ -14,6 +14,9 @@ The game boots **straight into gameplay** (no title screen). Menus only appear a
   - *Campfire Caper*: a lakeside summer camp at night with a crackling campfire, a cornfield to hide in, a dock, outhouses, and a ranger with a flashlight.
   - *Art Attack*: a natural history museum with a dinosaur skeleton, an Egyptian wing, security cameras, blinking lasers and a restricted vault.
   - *Black Tie Burglary*: a mansion gala with a light-up dance floor, a jazz stage, a library, a bar and a hedge garden. Dancing is normal here.
+- **Exit guidance**: once you have stolen enough, glowing arrows on the floor, an arrow over your head, a banner and a route on the minimap lead you to the exit.
+- **Kid-friendly pacing**: heists last 6.5-7.5 minutes, suspicion builds slowly and fades quickly, and detectives are a little slower than you.
+- **Characters**: one smoothly skinned body per character. Shoulders, elbows, hips and knees bend as one piece, with chunky cartoon hands and full limbs. Outfits, hair and faces are layered on top.
 - **Endless heat tiers**: finishing the last heist raises the heat. You get more guards, less time and a bigger payout multiplier.
 - **Suspicion system**:
   - Running, jumping, loitering and stealing in view raise suspicion.
@@ -51,7 +54,7 @@ The game boots **straight into gameplay** (no title screen). Menus only appear a
 - **Midgame ads** between heists, rate-limited to one every 150 seconds and only after the first heist.
 - **Rewarded ads**:
   - double your heist cash;
-  - a second chance after failing (+60 seconds, or one more life after getting caught);
+  - a second chance after failing (+90 seconds, or one more life after getting caught);
   - a free smoke bomb.
 - Game audio is muted while an ad plays, and the CrazyGames `muteAudio` setting is respected.
 - Progress is saved with `SDK.data` (CrazyGames cloud save), falling back to `localStorage`.

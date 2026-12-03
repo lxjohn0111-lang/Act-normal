@@ -7,7 +7,7 @@ import { Builder } from '../gfx/builder.js';
 
 export const campDef = {
   id: 'camp', name: 'Campfire Caper', place: 'Camp Pinecone Lake', theme: 'camp', seed: 23,
-  time: 225, quota: 4, npcs: 16, detectives: 1, dark: true,
+  time: 420, quota: 4, npcs: 16, detectives: 1, dark: true,
   desc: 'Marshmallows, ghost stories and unattended valuables. The ranger has a flashlight.',
   lootPreview: ['guitar', 'boombox', 'fish', 'watch'],
   build: buildCamp,
@@ -493,7 +493,7 @@ function cabin(L, cx, cz) {
     L.addCollider(a, z1 + 1.94, c, z1 + 2.06, 1.0);
   }
   // rocking chair & sign
-  rockingChair(L, x0 + 1.3, z1 + 1.1, Math.PI + 0.3);
+  rockingChair(L, x0 + 0.85, z1 + 1.05, 0.35);
   L.texMat('cabin_sign', signTex('RANGER CABIN', '#3a2414', '#f0d8a0', 384, 80, 'bold 40px "Lilita One", sans-serif'));
   b.plane(1.8, 0.38, '#ffffff', cx, 2.35, z1 + 0.16, { mat: 'cabin_sign' });
   b.box(1.9, 0.46, 0.04, '#2a1a0c', cx, 2.35, z1 + 0.13);

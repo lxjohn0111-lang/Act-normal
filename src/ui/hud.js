@@ -246,6 +246,17 @@ export class HUD {
     setTimeout(() => $('busted-banner').classList.add('hidden'), 2500);
   }
 
+  // ---- exit guidance banner ----
+  exitGuide(label, dist) {
+    const el = $('exit-guide');
+    if (!label) { if (!el.classList.contains('hidden')) el.classList.add('hidden'); this.egLabel = null; return; }
+    if (el.classList.contains('hidden')) el.classList.remove('hidden');
+    if (this.egLabel !== label) { this.egLabel = label; $('eg-text').textContent = `Escape! Follow the green arrows to the ${label}`; }
+    const d = dist < 2.5 ? 'almost there!' : Math.round(dist) + ' m';
+    const de = $('eg-dist');
+    if (de.textContent !== d) de.textContent = d;
+  }
+
   // ---- minimap ----
   buildMinimapBase(L) {
     const B = L.bounds;
@@ -299,10 +310,29 @@ export class HUD {
       ctx.fillStyle = '#ffd23f'; ctx.strokeStyle = '#3a2a00'; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.arc(lx, lz, 5, 0, 7); ctx.fill(); ctx.stroke();
     }
+    const guide = g.guide && L.exit && L.exit.open && g.guide.path ? g.guide : null;
+    if (guide) {
+      // route to the exit
+      ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(...toPx(pp.x, pp.z));
+      for (const q of guide.path) ctx.lineTo(...toPx(q[0], q[1]));
+      ctx.strokeStyle = 'rgba(14,58,22,0.9)'; ctx.lineWidth = 7 / scale; ctx.stroke();
+      ctx.setLineDash([6 / scale, 5 / scale]); ctx.lineDashOffset = -(g.time * 18) / scale;
+      ctx.strokeStyle = '#7dff8a'; ctx.lineWidth = 3.5 / scale; ctx.stroke();
+      ctx.setLineDash([]);
+    }
     if (L.exit) {
       const [ex, ez] = toPx(L.exit.x, L.exit.z);
-      ctx.fillStyle = L.exit.open ? '#5be36a' : 'rgba(150,150,150,0.6)';
-      ctx.fillRect(ex - 6, ez - 6, 12, 12);
+      if (L.exit.open) {
+        const pr = 9 + Math.sin(g.time * 5) * 3;
+        ctx.fillStyle = 'rgba(91,227,106,0.35)'; ctx.beginPath(); ctx.arc(ex, ez, pr + 6, 0, 7); ctx.fill();
+        ctx.fillStyle = '#5be36a'; ctx.strokeStyle = '#0e3a16'; ctx.lineWidth = 2;
+        ctx.fillRect(ex - 7, ez - 7, 14, 14); ctx.strokeRect(ex - 7, ez - 7, 14, 14);
+      } else {
+        ctx.fillStyle = 'rgba(150,150,150,0.6)';
+        ctx.fillRect(ex - 6, ez - 6, 12, 12);
+      }
     }
     for (const d of L.disguises) {
       const [dx, dz] = toPx(d.x, d.z);
@@ -314,6 +344,24 @@ export class HUD {
       ctx.beginPath(); ctx.arc(hx, hz, 5.5, 0, 7); ctx.fill(); ctx.stroke();
     }
     ctx.restore();
+    // exit beyond the map edge: arrow on the rim pointing at it
+    if (guide) {
+      const dx = (L.exit.x - pp.x) * M.ppm * scale, dz = (L.exit.z - pp.z) * M.ppm * scale;
+      const c = Math.cos(g.camYaw), s2 = Math.sin(g.camYaw);
+      const rx = dx * c - dz * s2, rz = dx * s2 + dz * c;
+      const rd = Math.hypot(rx, rz);
+      if (rd > R - 16) {
+        const ang = Math.atan2(rz, rx);
+        ctx.save();
+        ctx.translate(R + Math.cos(ang) * (R - 16), R + Math.sin(ang) * (R - 16));
+        ctx.rotate(ang + Math.PI / 2);
+        const k = 1 + Math.sin(g.time * 6) * 0.12;
+        ctx.scale(k, k);
+        ctx.fillStyle = '#5be36a'; ctx.strokeStyle = '#0e3a16'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(0, -13); ctx.lineTo(11, 7); ctx.lineTo(-11, 7); ctx.closePath(); ctx.stroke(); ctx.fill();
+        ctx.restore();
+      }
+    }
     // player arrow (always centre)
     ctx.save();
     ctx.translate(R, R);

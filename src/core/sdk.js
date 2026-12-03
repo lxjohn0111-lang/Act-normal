@@ -14,6 +14,7 @@ export const SDK = {
         this.sdk = window.CrazyGames.SDK;
         this.env = this.sdk.environment;
         this.ready = this.env !== 'disabled';
+        if (this.store === 'local' && this.ready && this.sdk.data) this.lateDataHandlers.forEach((f) => { try { f(); } catch (e) { console.warn(e); } });
         try {
           this.sdk.game.addSettingsChangeListener((s) => {
             if (s && typeof s.muteAudio === 'boolean') this.listeners.mute.forEach((f) => f(s.muteAudio));
@@ -67,13 +68,35 @@ export const SDK = {
     });
   },
 
-  // persistent storage (CrazyGames data module, localStorage fallback)
+  // ---- persistent storage ----
+  // On CrazyGames all progress goes through the SDK data module (synced to the player's
+  // CrazyGames account; guests are handled by the SDK itself). localStorage is only used
+  // when the game runs outside CrazyGames. The backend is fixed on the first read, so one
+  // session never mixes the two and a slow SDK can never overwrite a cloud save.
+  store: null, // 'data' | 'local'
+  lateDataHandlers: [],
+  usesData() {
+    if (this.store === null) this.store = this.ready && this.sdk && this.sdk.data ? 'data' : 'local';
+    return this.store === 'data';
+  },
   getItem(key) {
-    try { if (this.ready && this.sdk.data) return this.sdk.data.getItem(key); } catch (e) { /* */ }
+    if (this.usesData()) {
+      try { return this.sdk.data.getItem(key); } catch (e) {
+        console.warn('data module read failed', e);
+        this.store = 'local'; // never write over a cloud save we could not read
+      }
+    }
     try { return window.localStorage.getItem(key); } catch (e) { return null; }
   },
   setItem(key, value) {
-    try { if (this.ready && this.sdk.data) { this.sdk.data.setItem(key, value); return; } } catch (e) { /* */ }
+    if (this.usesData()) {
+      try { this.sdk.data.setItem(key, value); return; } catch (e) { console.warn('data module write failed', e); }
+      return;
+    }
     try { window.localStorage.setItem(key, value); } catch (e) { /* */ }
   },
+  // The SDK finished initialising after the save was already loaded from localStorage:
+  // let the game pick up the cloud save, then switch to the data module.
+  onLateData(fn) { this.lateDataHandlers.push(fn); },
+  switchToData() { this.store = 'data'; },
 };

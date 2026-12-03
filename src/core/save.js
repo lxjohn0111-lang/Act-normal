@@ -25,16 +25,29 @@ export function defaultSave() {
   };
 }
 
-export function loadSave() {
+function parseSave(raw) {
   try {
-    const raw = SDK.getItem(KEY);
     if (raw) {
       const s = JSON.parse(raw);
       const d = defaultSave();
       return { ...d, ...s, upgrades: { ...d.upgrades, ...(s.upgrades || {}) }, settings: { ...d.settings, ...(s.settings || {}) } };
     }
   } catch (e) { /* corrupted save */ }
-  return defaultSave();
+  return null;
+}
+
+export function loadSave() {
+  return parseSave(SDK.getItem(KEY)) || defaultSave();
+}
+
+// The CrazyGames SDK came up late: read the cloud save and keep whichever save has more progress.
+export function reconcileLateCloudSave(current) {
+  let cloud = null;
+  try { cloud = parseSave(SDK.sdk.data.getItem(KEY)); } catch (e) { return null; }
+  SDK.switchToData();
+  const pick = cloud && (cloud.totalCash || 0) >= (current.totalCash || 0) ? cloud : current;
+  writeSave(pick);
+  return pick;
 }
 
 export function writeSave(s) {

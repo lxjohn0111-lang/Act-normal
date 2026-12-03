@@ -57,19 +57,31 @@ The game boots **straight into gameplay** (no title screen). Menus only appear a
   - a second chance after failing (+90 seconds, or one more life after getting caught);
   - a free smoke bomb.
 - Game audio is muted while an ad plays, and the CrazyGames `muteAudio` setting is respected.
-- Progress is saved with `SDK.data` (CrazyGames cloud save), falling back to `localStorage`.
+- **Progress is saved with the SDK data module** (`SDK.data.getItem` / `setItem`, synced to the player's CrazyGames account). On CrazyGames the game reads and writes only through the data module; `localStorage` is used only when the game runs somewhere else. The storage backend is fixed on the first read, and if the SDK finishes starting after the save was already loaded, the cloud save is picked up instead of being overwritten. In the upload form, answer "Does your game save progress?" with **Yes, using the Data Module**.
 
 ## Build & upload
 
 ```bash
 npm install
-npm run build        # production build -> dist/
+npm run package:cg   # production build + crazygames-upload/nothing-to-see-here.zip
 ```
 
-Zip the **contents** of `dist/` (`index.html`, `game.js`, `style.css`, `fonts/`) and upload the zip as an HTML5 game in the CrazyGames developer portal.
-For a quick local test, serve `dist/` with any static server (e.g. `npx serve dist`).
+`crazygames-upload/` holds everything for the CrazyGames submission:
 
-`npm run build:dev` makes an unminified build with source maps.
+- `nothing-to-see-here.zip`: contains a single self-contained `index.html` (game code, styles and fonts inlined; the only external tag is the CrazyGames SDK). Upload it as the HTML5 build.
+- `video-landscape-1920x1080.mp4` and `video-portrait-1080x1620.mp4`: preview videos (16:9 and 2:3, under 20 s, no audio).
+- `STORE-TEXT.md`: description, controls and upload-form answers.
+
+`npm run build` alone builds the multi-file version into `dist/`. `npm run build:dev` makes an unminified build with source maps.
+
+Re-record the videos from real gameplay (needs `ffmpeg`; run a build first):
+
+```bash
+node dev/video.cjs crazygames-upload/video-landscape-1920x1080.mp4 landscape
+node dev/video.cjs crazygames-upload/video-portrait-1080x1620.mp4 portrait
+```
+
+The recorder runs the game on a virtual clock and advances it exactly one frame per capture, so the videos are smooth even on a slow machine. Other checks: `node dev/sdkdata.cjs [dist dir | index.html]` (saving through the data module), `node dev/mobile.cjs <outdir>` (phone layouts and overlaps).
 
 ## Project layout
 
@@ -86,4 +98,5 @@ src/
   gfx/               geometry builder, materials (rim light, see-through dither), canvas textures
 dev/                 headless Playwright helpers used during development (screenshots, playtests)
 tools/build.mjs      esbuild bundler
+tools/package-crazygames.mjs   single-file index.html + zip for CrazyGames
 ```

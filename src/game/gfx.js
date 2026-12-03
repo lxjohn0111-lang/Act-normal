@@ -88,7 +88,8 @@ export class Gfx {
 
   resize() {
     const w = window.innerWidth, h = window.innerHeight;
-    const pr = Math.min(window.devicePixelRatio || 1, this.quality === 'high' ? 1.5 : 1.0);
+    // window.__prCap lets the video recorder (dev/video.cjs) render at full output resolution
+    const pr = Math.min(window.devicePixelRatio || 1, window.__prCap || (this.quality === 'high' ? 1.5 : 1.0));
     this.renderer.setPixelRatio(pr);
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;

@@ -5,7 +5,7 @@ import { FX } from './fx.js';
 import { Audio } from '../core/audio.js';
 import { Input } from '../core/input.js';
 import { SDK } from '../core/sdk.js';
-import { loadSave, writeSave, UPGRADES, rankOf } from '../core/save.js';
+import { loadSave, writeSave, reconcileLateCloudSave, UPGRADES, rankOf } from '../core/save.js';
 import { clamp, damp, rand, makeRng, segBox, angleDiff } from '../core/util.js';
 import { Person } from '../actors/person.js';
 import { NPC, BUMP_LINES } from '../actors/npc.js';
@@ -25,6 +25,13 @@ export class Game {
     this.audio = new Audio();
     this.input = new Input(this.canvas);
     this.save = loadSave();
+    SDK.onLateData(() => {
+      const s = reconcileLateCloudSave(this.save);
+      if (!s || s === this.save) return;
+      this.save = s;
+      this.applySettings();
+      if (this.state === 'menu' && document.querySelector('#menus .title-block')) this.menus.showHideout();
+    });
     if (this.save.settings.quality) this.gfx.setQuality(this.save.settings.quality);
     this.fx = new FX(this);
     this.hud = new HUD(this);

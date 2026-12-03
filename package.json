@@ -4,7 +4,8 @@
   "description": "A sneaky hide-in-plain-sight heist game for CrazyGames",
   "scripts": {
     "build": "node tools/build.mjs",
-    "build:dev": "node tools/build.mjs --dev"
+    "build:dev": "node tools/build.mjs --dev",
+    "package:cg": "node tools/build.mjs && node tools/package-crazygames.mjs"
   },
   "repository": {
     "type": "git",

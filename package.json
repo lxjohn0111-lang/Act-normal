@@ -1,0 +1,28 @@
+{
+  "name": "nothing-to-see-here",
+  "version": "1.0.0",
+  "description": "A sneaky hide-in-plain-sight heist game for CrazyGames",
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "build:dev": "node tools/build.mjs --dev"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lxjohn0111-lang/Act-normal.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/lxjohn0111-lang/Act-normal/issues"
+  },
+  "homepage": "https://github.com/lxjohn0111-lang/Act-normal#readme",
+  "dependencies": {
+    "three": "^0.170.0"
+  },
+  "devDependencies": {
+    "@fontsource/lilita-one": "^5.3.0",
+    "@fontsource/nunito": "^5.3.0",
+    "esbuild": "^0.28.2"
+  }
+}

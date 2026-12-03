@@ -649,10 +649,10 @@ export class Game {
   onLand(person) { if (this.player && person === this.player.p) this.audio.land(); }
   onJump() { this.audio.jump(); }
   onEmote(name) {
-    if (this.crowdBonus()) this.hud.toast('👯 Copycat! Blending in with the crowd', 'good', 1.8);
+    if (this.crowdBonus()) this.hud.toast('👯 Copycat! Blending in with the crowd', 'good', 1.8, '👯 Copycat!');
   }
   onUseSpot(s) {
-    if (!this.usedSpotOnce) { this.usedSpotOnce = true; this.hud.toast('😌 Acting natural - suspicion fades faster', 'good', 2.2); }
+    if (!this.usedSpotOnce) { this.usedSpotOnce = true; this.hud.toast('😌 Acting natural - suspicion fades faster', 'good', 2.2, '😌 Acting natural'); }
   }
 
   stealTime(l) { return clamp(0.9 + l.value / 900, 1.2, 2.6) * this.upg.stealMul; }
@@ -670,7 +670,7 @@ export class Game {
       this.level.exit.open = true;
       if (this.level.exit.onOpen) this.level.exit.onOpen();
       this.audio.ding();
-      this.hud.toast(`🚪 Quota reached! Follow the green arrows to the ${this.level.exit.label} - or grab more loot`, "good", 4);
+      this.hud.toast(`🚪 Quota reached! Follow the green arrows to the ${this.level.exit.label} - or grab more loot`, "good", 4, '🚪 Quota reached! Follow the arrows');
     } else if (this.stolen.length === this.level.loot.length) {
       this.hud.toast('💰 Everything stolen! Now get out!', 'good', 2.5);
     }
@@ -681,13 +681,13 @@ export class Game {
   onLootDiscovered(l, h) {
     this.heat += 0.08;
     this.audio.suspectSting();
-    this.hud.toast(`🔎 The ${l.name} was discovered missing!`, 'bad', 2.5);
+    this.hud.toast(`🔎 The ${l.name} was discovered missing!`, 'bad', 2.5, '🔎 Theft discovered!');
     const pp = this.player.p;
     if (Math.hypot(pp.pos.x - l.x, pp.pos.z - l.z) < 6) this.addSuspicion(25, 'Near the crime scene!');
   }
   onInspected(h) {
     this.audio.suspectSting();
-    if (!this.inspectedOnce) { this.inspectedOnce = true; this.hud.toast('🕵️ You are being inspected - act natural! (sit, emote, work...)', 'warn', 3); }
+    if (!this.inspectedOnce) { this.inspectedOnce = true; this.hud.toast('🕵️ You are being inspected - act natural! (sit, emote, work...)', 'warn', 3, '🕵️ Inspected! Act natural'); }
     else this.hud.toast('🕵️ Act natural...', 'warn', 1.6);
   }
   onInspectPassed() {
@@ -697,7 +697,7 @@ export class Game {
   onChaseStart(h) {
     this.chased = true;
     this.audio.whistle();
-    this.hud.toast('🚨 BUSTED? RUN! Break line of sight & blend in!', 'bad', 2.6);
+    this.hud.toast('🚨 BUSTED? RUN! Break line of sight & blend in!', 'bad', 2.6, '🚨 RUN! Then blend in');
     this.camShake = 0.6;
     for (const o of this.hunters) if (o !== h && o.state !== 'chase' && o.sees) o.startChase();
     for (const n of this.npcs) if (n.p.dist(this.player.p) < 8 && Math.random() < 0.4) { n.lookAt = this.player.p.pos; n.lookT = 2.5; }
@@ -711,13 +711,13 @@ export class Game {
     this.framed++;
     this.runCash += 150;
     this.fx.floatText(n.p.pos.x, 2.4, n.p.pos.z, 'FRAMED +$150', 'float framed');
-    this.hud.toast('🤭 The detective grabbed an innocent! +$150', 'good', 2.2);
+    this.hud.toast('🤭 The detective grabbed an innocent! +$150', 'good', 2.2, '🤭 Wrong person! +$150');
     h.p.play('handsUp');
     setTimeout(() => h.p.play(null), 1200);
   }
 
   useSmoke() {
-    if (this.save.smoke <= 0) { this.hud.toast('No smoke bombs - buy some in the Hideout', 'warn', 1.6); return; }
+    if (this.save.smoke <= 0) { this.hud.toast('No smoke bombs - buy some in the Hideout', 'warn', 1.6, 'No smoke bombs'); return; }
     this.save.smoke--;
     this.persist();
     const pp = this.player.p;
@@ -741,11 +741,11 @@ export class Game {
     this.audio.poof();
     this.markerT = 4;
     if (this.boothSeen) {
-      this.hud.toast("👀 They saw you go in... disguise didn't fool them", 'bad', 2.2);
+      this.hud.toast("👀 They saw you go in... disguise didn't fool them", 'bad', 2.2, '👀 They saw you go in!');
     } else {
       this.suspicion = 0;
       for (const h of this.hunters) if (['chase', 'search', 'approach', 'suspect', 'inspect', 'alert'].includes(h.state)) { h.icon = null; h.lastKnown = null; h.cooldown = 6; h.setState('patrol', 1); }
-      this.hud.toast('🥸 New disguise! Nobody recognizes you', 'good', 2.2);
+      this.hud.toast('🥸 New disguise! Nobody recognizes you', 'good', 2.2, '🥸 New disguise!');
     }
     this.hud.refreshPortrait();
   }

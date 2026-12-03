@@ -64,6 +64,7 @@
     </div>
 
     <div id="toasts"></div>
+    <div id="hud-feed"></div>
     <div id="intro" class="hidden"><div id="intro-place"></div><div id="intro-title"></div><div id="intro-obj"></div></div>
     <div id="busted-banner" class="hidden"><div class="stamp">BUSTED!</div><div id="busted-sub"></div></div>
     <div id="hint" class="hidden"></div>
@@ -72,9 +73,10 @@
     <div id="touch-ui">
       <div id="touch-zone"></div>
       <div id="joy"><div id="joy-knob"></div></div>
-      <button id="t-interact" class="tbtn big">✋<i>USE</i></button>
-      <button id="t-sprint" class="tbtn">🏃<i>RUN</i></button>
-      <button id="t-jump" class="tbtn">⤴<i>JUMP</i></button>
+      <button id="t-interact" class="tbtn big"><span>✋</span><i id="t-use-label">USE</i></button>
+      <button id="t-sprint" class="tbtn"><span>🏃</span><i>RUN</i></button>
+      <button id="t-jump" class="tbtn"><span>⤴</span><i>JUMP</i></button>
+      <button id="emote-toggle" class="tbtn"><span id="emote-toggle-ic">😀</span><i>EMOTE</i></button>
     </div>
   </div>
 

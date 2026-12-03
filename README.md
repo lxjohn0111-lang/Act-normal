@@ -27,7 +27,7 @@ The game boots **straight into gameplay** (no title screen). Menus only appear a
 - **Gadgets & upgrades**: Quick Hands, Sneaky Sneakers, Poker Face, Lawyer on Speed Dial (+1 life) and smoke bombs.
 - **Meta progression**: cash, ranks, stars per heist, best scores, and a police-lineup diorama behind every menu.
 - **Procedural everything**: every model, texture, character, sound effect and the swing-jazz soundtrack is generated in code. There are no external art assets.
-- Mobile support: virtual joystick and touch buttons, auto quality fallback.
+- Mobile support: a dedicated phone layout for portrait and landscape (compact HUD rows that never overlap, one right-thumb action cluster with steal-progress and stamina rings, emotes behind one button, shorter phone texts, scrollable menus), virtual joystick, auto quality fallback.
 
 ## Controls
 
@@ -35,9 +35,9 @@ The game boots **straight into gameplay** (no title screen). Menus only appear a
 | --- | --- | --- |
 | Walk | WASD / arrows | left stick |
 | Run (suspicious!) | Shift | RUN |
-| Steal / sit / use | hold E (or F) | USE |
+| Steal / sit / use | hold E (or F) | ✋ (STEAL / BLEND / USE) |
 | Jump | Space | JUMP |
-| Emotes | 1–4 | emote buttons |
+| Emotes | 1–4 | 😀 EMOTE, then pick one |
 | Smoke bomb | Q (or G) | 💨 |
 | Map | M | minimap |
 | Camera | drag with the mouse, scroll to zoom | drag right side |

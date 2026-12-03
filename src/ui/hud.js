@@ -26,7 +26,7 @@ export class HUD {
       game.applySettings(); game.persist(); this.refreshSound();
     });
     document.querySelectorAll('.emote').forEach((b) => {
-      const fire = (e) => { e.preventDefault(); e.stopPropagation(); game.input.press('emote' + b.dataset.i); };
+      const fire = (e) => { e.preventDefault(); e.stopPropagation(); game.input.press('emote' + b.dataset.i); if (this.touch) this.emoteMenu(false); };
       b.addEventListener('mousedown', fire);
       b.addEventListener('touchstart', fire, { passive: false });
     });
@@ -41,8 +41,25 @@ export class HUD {
     ts.addEventListener('touchstart', (e) => { e.preventDefault(); game.input.btn.sprint = true; ts.classList.add('on'); }, { passive: false });
     ts.addEventListener('touchend', (e) => { e.preventDefault(); game.input.btn.sprint = false; ts.classList.remove('on'); }, { passive: false });
     $('t-jump').addEventListener('touchstart', (e) => { e.preventDefault(); game.input.press('jump'); }, { passive: false });
-    if (this.touch) $('prompt-k').textContent = '✋';
+    if (this.touch) this.touchLayout();
+    else $('hud-tc').append($('tutorial'), $('toasts')); // stack under the suspicion meter instead of overlapping it
     this.refreshSound();
+  }
+
+  // Phones: stack the centre messages in one column and tuck the emotes behind a single button,
+  // so the small screen never has two things drawn on top of each other.
+  touchLayout() {
+    $('prompt-k').textContent = '✋';
+    $('hud-feed').append($('exit-guide'), $('tutorial'), $('prompt'), $('toasts'));
+    $('hud-tl').appendChild($('lives'));
+    const tog = $('emote-toggle');
+    const t = (e) => { e.preventDefault(); e.stopPropagation(); this.emoteMenu(!$('emotes').classList.contains('open')); };
+    tog.addEventListener('touchstart', t, { passive: false });
+    tog.addEventListener('mousedown', t);
+  }
+  emoteMenu(open) {
+    $('emotes').classList.toggle('open', open);
+    $('emote-toggle').classList.toggle('on', open);
   }
 
   loading(p, text) {
@@ -198,7 +215,15 @@ export class HUD {
   startTutorial() {
     this.controlsHint();
     const k = this.touch;
-    this.tut = [
+    this.tut = k ? [
+      ['🥸 You are a thief. <b>Blend in</b> with everyone!', 5],
+      ['🕹️ Left thumb walks. Hold <kbd>RUN</kbd> to sprint - it looks suspicious!', 6],
+      ['✨ Hold <kbd>✋</kbd> next to sparkly loot to steal it.', 6],
+      ['👁 Running, jumping and stealing fill the eye meter.', 6],
+      ['🙈 Don\'t steal while people are watching!', 5],
+      ['😌 Sit, work or emote <kbd>😀</kbd> to calm down.', 6],
+      ['🚪 Steal enough, then follow the arrows out!', 5],
+    ] : [
       ['🥸 You are a thief hiding among ordinary people. <b>Look like everyone else.</b>', 5],
       [k ? 'Walk with the left stick. Hold <kbd>RUN</kbd> to sprint - but running looks suspicious!' : 'Walk with <kbd>WASD</kbd>. Holding <kbd>SHIFT</kbd> runs - but running looks <b>very</b> suspicious!', 6],
       ['✨ Sparkly objects are loot. Get close and <b>HOLD</b> ' + (k ? '<kbd>USE</kbd>' : '<kbd>E</kbd>') + ' to steal them.', 6],
@@ -209,11 +234,17 @@ export class HUD {
     ];
     this.tutStep = 0;
     this.tutT = 0;
-    $('tutorial').classList.remove('hidden');
+    this.tutDelay = 3.2; // let the level title finish first
+    $('tutorial').classList.add('hidden');
     $('tut-text').innerHTML = this.tut[0][0];
   }
   updateTutorial(dt) {
     if (this.tutStep < 0 || this.game.state !== 'play') return;
+    if (this.tutDelay > 0) {
+      this.tutDelay -= dt;
+      if (this.tutDelay <= 0) $('tutorial').classList.remove('hidden');
+      return;
+    }
     this.tutT += dt;
     const [, d] = this.tut[this.tutStep];
     $('tut-fill').style.width = Math.min(100, (this.tutT / d) * 100) + '%';
@@ -225,13 +256,14 @@ export class HUD {
     }
   }
 
-  toast(text, cls = '', dur = 2) {
+  // short: optional phone-length version of the message
+  toast(text, cls = '', dur = 2, short = null) {
     const box = $('toasts');
     const el = document.createElement('div');
     el.className = 'toast ' + cls;
-    el.textContent = text;
+    el.textContent = this.touch && short ? short : text;
     box.appendChild(el);
-    while (box.children.length > 3) box.removeChild(box.firstChild);
+    while (box.children.length > (this.touch ? 2 : 3)) box.removeChild(box.firstChild);
     setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 450); }, dur * 1000);
   }
   flashReason(text) {
@@ -251,7 +283,7 @@ export class HUD {
     const el = $('exit-guide');
     if (!label) { if (!el.classList.contains('hidden')) el.classList.add('hidden'); this.egLabel = null; return; }
     if (el.classList.contains('hidden')) el.classList.remove('hidden');
-    if (this.egLabel !== label) { this.egLabel = label; $('eg-text').textContent = `Escape! Follow the green arrows to the ${label}`; }
+    if (this.egLabel !== label) { this.egLabel = label; $('eg-text').textContent = this.touch ? 'EXIT' : `Escape! Follow the green arrows to the ${label}`; }
     const d = dist < 2.5 ? 'almost there!' : Math.round(dist) + ' m';
     const de = $('eg-dist');
     if (de.textContent !== d) de.textContent = d;
@@ -371,6 +403,12 @@ export class HUD {
     ctx.restore();
   }
 
+  useButton(label, prog) {
+    const l = $('t-use-label');
+    if (l.textContent !== label) l.textContent = label;
+    $('t-interact').style.setProperty('--p', prog.toFixed(3));
+  }
+
   update(dt) {
     const g = this.game;
     if (!g.player || g.state === 'menu') return;
@@ -381,10 +419,13 @@ export class HUD {
     const searching = g.hunters.some((h) => h.state === 'search');
     $('sus-fill').style.width = s.toFixed(1) + '%';
     $('sus-fill').style.backgroundPosition = '0 0';
-    const label = chasing ? 'WANTED!' : searching ? 'SEARCHING' : s >= 70 ? 'SUSPICIOUS' : s >= 35 ? 'CURIOUS' : s > 5 ? 'NOTICED' : 'UNNOTICED';
+    let label = chasing ? 'WANTED!' : searching ? 'SEARCHING' : s >= 70 ? 'SUSPICIOUS' : s >= 35 ? 'CURIOUS' : s > 5 ? 'NOTICED' : 'UNNOTICED';
+    // phones have no room for a second line: the reason replaces the label for a moment
+    const why = this.touch && !chasing && this.reasonT > 0 ? $('sus-reason').textContent : '';
+    if (why) label = why.toUpperCase();
     const le = $('sus-label');
     if (le.textContent !== label) le.textContent = label;
-    le.style.color = chasing ? '#ff6b6b' : s >= 70 ? '#ff8a4d' : s >= 35 ? '#ffd23f' : '#9af0a4';
+    le.style.color = chasing || why ? '#ff6b6b' : s >= 70 ? '#ff8a4d' : s >= 35 ? '#ffd23f' : '#9af0a4';
     $('sus').classList.toggle('alarm', chasing);
     $('sus').classList.toggle('watched', !!g.seen);
     $('sus-lid').style.height = (chasing ? 0 : 62 - s * 0.6) + '%';
@@ -402,7 +443,14 @@ export class HUD {
     $('run-cash').textContent = fmtCash(g.runCash);
     $('stamina-fill').style.width = (g.player.stamina * 100).toFixed(0) + '%';
     // emote buttons
-    document.querySelectorAll('.emote').forEach((b, i) => b.classList.toggle('on', g.player.emote === ['wave', 'phone', 'stretch', 'dance'][i]));
+    const emoteIdx = ['wave', 'phone', 'stretch', 'dance'].indexOf(g.player.emote);
+    document.querySelectorAll('.emote').forEach((b, i) => b.classList.toggle('on', i === emoteIdx));
+    if (this.touch) {
+      $('t-sprint').style.setProperty('--sta', g.player.stamina.toFixed(3));
+      const ic = emoteIdx >= 0 ? ['👋', '📱', '🙆', '🕺'][emoteIdx] : '😀';
+      const ti = $('emote-toggle-ic');
+      if (ti.textContent !== ic) ti.textContent = ic;
+    }
     // prompt
     const pl = g.player;
     const pr = $('prompt');
@@ -420,13 +468,18 @@ export class HUD {
       pr.classList.toggle('danger', t.kind === 'loot' && (g.watchers > 0 || g.seen));
       const prog = t.kind === 'loot' ? (t.obj.progress || 0) : 0;
       $('prompt-ring').style.strokeDashoffset = (107 * (1 - prog)).toFixed(1);
+      if (this.touch) this.useButton(t.kind === 'loot' ? 'STEAL' : t.kind === 'spot' ? 'BLEND' : 'USE', prog);
     } else if (g.state === 'play' && pl.state === 'act') {
       pr.classList.remove('hidden');
       $('prompt-text').textContent = 'Blending in...';
       $('prompt-sub').textContent = 'Move to leave';
       pr.classList.remove('danger');
       $('prompt-ring').style.strokeDashoffset = 107;
-    } else pr.classList.add('hidden');
+      if (this.touch) this.useButton('USE', 0);
+    } else {
+      pr.classList.add('hidden');
+      if (this.touch) this.useButton('USE', 0);
+    }
     // detective icons
     for (const h of g.hunters) {
       const b = this.iconBubbles.get(h);
